@@ -1,0 +1,210 @@
+:root {
+  --bg: rgba(20, 22, 28, 0.85);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --track: rgba(255, 255, 255, 0.08);
+  --ok: #4f9cf9;
+  --warn: #f5a623;
+  --crit: #f0524f;
+  --cpu: #4f9cf9;
+  --mem: #a970ff;
+  --down: #34c38f;
+  --up: #f5a623;
+
+  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Nền trong suốt để cửa sổ widget (transparent: true) chỉ hiện phần thẻ. */
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  align-items: start;
+  gap: 12px;
+  padding: 16px;
+  min-height: 100vh;
+  background: #3a4a5e;
+  overflow: auto;
+}
+
+/* Cửa sổ chỉ chứa một widget: rộng bằng cửa sổ, cao theo nội dung (cửa sổ tự co giãn theo). */
+.single {
+  width: 100vw;
+}
+
+.widget {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.widget-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.widget-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.widget-value {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.row > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* Thanh phần trăm */
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.bar-thin {
+  height: 4px;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: inherit;
+}
+
+.bar-fill.ok { background: var(--ok); }
+.bar-fill.warn { background: var(--warn); }
+.bar-fill.crit { background: var(--crit); }
+
+/* Biểu đồ đường */
+.sparkline {
+  display: block;
+  width: 100%;
+  height: 36px;
+  --c: var(--ok);
+}
+
+.sparkline.cpu { --c: var(--cpu); }
+.sparkline.mem { --c: var(--mem); }
+.sparkline.down { --c: var(--down); }
+.sparkline.up { --c: var(--up); }
+
+.sparkline-line {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.sparkline-area {
+  fill: var(--c);
+  opacity: 0.15;
+}
+
+/* Từng nhân CPU */
+.cores {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+
+.core {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  background: var(--track);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.core-fill {
+  width: 100%;
+  background: var(--cpu);
+}
+
+/* Ổ đĩa */
+.disk {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.disk-name {
+  font-weight: 600;
+}
+
+.io {
+  border-top: 1px solid var(--border);
+  padding-top: 6px;
+}
+
+/* Mạng */
+.net {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.net-label {
+  font-size: 12px;
+}
+
+.net-label.down { color: var(--down); }
+.net-label.up { color: var(--up); }
+
+.net-value {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.net-chart {
+  position: relative;
+  height: 36px;
+}
+
+.net-chart .sparkline {
+  position: absolute;
+  inset: 0;
+}
