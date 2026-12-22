@@ -1,33 +1,23 @@
 import { useLayoutEffect, useRef } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow, LogicalSize } from "@tauri-apps/api/window";
-import { WIDGETS, type WidgetId } from "./components/widgets";
+import { Hud } from "./components/widgets";
 import { useMetrics } from "./useMetrics";
 import "./App.css";
 
-function isWidgetId(id: string | null): id is WidgetId {
-  return id !== null && Object.prototype.hasOwnProperty.call(WIDGETS, id);
-}
-
-// Trong app: mỗi cửa sổ có label trùng id widget (xem tauri.conf.json).
-// Trên trình duyệt (làm giao diện): dùng ?widget=<id>; không có → hiện cả 4.
-function selectedWidget(): WidgetId | null {
-  const id = isTauri() ? getCurrentWindow().label : new URLSearchParams(window.location.search).get("widget");
-  return isWidgetId(id) ? id : null;
-}
-
-/** Co giãn chiều cao cửa sổ theo nội dung widget (vd thêm ổ USB thì widget ổ đĩa cao lên). */
-function useFitWindowHeight(ref: React.RefObject<HTMLElement | null>) {
+/** Co giãn cửa sổ theo nội dung (vd thêm ổ USB thì bảng cao lên). */
+function useFitWindow(ref: React.RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !isTauri()) return;
     const win = getCurrentWindow();
-    let lastHeight = 0;
+    let last = "";
     const observer = new ResizeObserver(() => {
-      const height = Math.ceil(el.getBoundingClientRect().height);
-      if (height > 0 && height !== lastHeight) {
-        lastHeight = height;
-        win.setSize(new LogicalSize(window.innerWidth, height)).catch((e) => console.error("setSize", e));
+      const rect = el.getBoundingClientRect();
+      const [width, height] = [Math.ceil(rect.width), Math.ceil(rect.height)];
+      if (height > 0 && `${width}x${height}` !== last) {
+        last = `${width}x${height}`;
+        win.setSize(new LogicalSize(width, height)).catch((e) => console.error("setSize", e));
       }
     });
     observer.observe(el);
@@ -35,32 +25,18 @@ function useFitWindowHeight(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
-function SingleWidget({ id }: { id: WidgetId }) {
+function App() {
   const data = useMetrics();
   const ref = useRef<HTMLElement>(null);
-  useFitWindowHeight(ref);
-  const W = WIDGETS[id];
+  useFitWindow(ref);
+  // Trên desktop phần ngoài khung trong suốt; mở bằng trình duyệt thì lót nền tối như bản thiết kế.
   return (
-    <main className="single" ref={ref}>
-      <W data={data} />
+    <main className={isTauri() ? "desktop" : "desktop preview"} ref={ref}>
+      <div className="hud">
+        <Hud data={data} />
+      </div>
     </main>
   );
-}
-
-function Preview() {
-  const data = useMetrics();
-  return (
-    <main className="preview">
-      {Object.entries(WIDGETS).map(([id, W]) => (
-        <W key={id} data={data} />
-      ))}
-    </main>
-  );
-}
-
-function App() {
-  const only = selectedWidget();
-  return only ? <SingleWidget id={only} /> : <Preview />;
 }
 
 export default App;

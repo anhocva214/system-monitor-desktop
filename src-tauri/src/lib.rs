@@ -18,7 +18,7 @@ use std::time::Duration;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewWindowBuilder, WindowEvent, Wry};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, RunEvent, WebviewWindowBuilder, WindowEvent, Wry};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_window_state::StateFlags;
 
@@ -105,7 +105,10 @@ fn create_widgets(app: &AppHandle) {
             continue;
         }
         let built = WebviewWindowBuilder::from_config(app, cfg).and_then(|b| b.always_on_top(s.always_on_top).build());
-        if let Err(e) = built {
+        // Plugin window-state vừa khôi phục cả kích thước đã lưu; chỉ dùng vị trí của nó. Bản cũ lưu 0×0, mà
+        // cửa sổ 0×0 thì WebView không vẽ nên giao diện không tự sửa được → luôn bắt đầu từ kích thước cấu hình.
+        let sized = built.and_then(|w| w.set_size(LogicalSize::new(cfg.width, cfg.height)));
+        if let Err(e) = sized {
             eprintln!("Không tạo được widget {}: {e}", cfg.label);
         }
     }
@@ -388,14 +391,16 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let window_state = tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION);
+    let window_state = tauri_plugin_window_state::Builder::new().with_state_flags(StateFlags::POSITION | StateFlags::SIZE);
     // Nút taskbar luôn nằm ngoài màn hình: không lưu / khôi phục vị trí của chúng.
     #[cfg(windows)]
     let window_state = window_state.with_denylist(&taskbar::LABELS);
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        // Chỉ nhớ vị trí; chiều cao widget do giao diện tự co giãn theo nội dung.
+        // Nhớ vị trí. Lưu kèm kích thước vì plugin cần nó để biết cửa sổ còn nằm trên màn hình nào: thiếu thì
+        // bảng đặt sát mép trái/trên (góc cửa sổ nằm ngoài màn hình) bị coi là lạc và mất vị trí.
+        // Kích thước thật vẫn do giao diện tự đặt theo nội dung.
         .plugin(window_state.build())
         .on_window_event(on_window_event)
         .setup(|app| {

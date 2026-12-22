@@ -1,25 +1,29 @@
+/* Màu và kích thước theo Figma "03 · Obsidian HUD / System Monitor". */
 :root {
-  --bg: rgba(20, 22, 28, 0.85);
-  --border: rgba(255, 255, 255, 0.08);
-  --text: #e8eaed;
-  --muted: #9aa0a6;
-  --track: rgba(255, 255, 255, 0.08);
-  --ok: #4f9cf9;
-  --warn: #f5a623;
-  --crit: #f0524f;
-  --cpu: #4f9cf9;
-  --mem: #a970ff;
-  --down: #34c38f;
-  --up: #f5a623;
+  --bg: #080e12;
+  --grid: #29414d;
+  --track: #21333e;
+  --line: #445866;
+  --text: #eaf1f9;
+  --muted: #a9b9cb;
+  --cyan: #00c9ff;
+  --purple: #bf61ff;
+  --green: #23f6af;
+  --amber: #ffbf32;
+  /* Thiết kế không có trạng thái cảnh báo: vàng từ 70%, đỏ từ 90%. */
+  --fill-warn: linear-gradient(#ffd35c, #f09a12);
+  --fill-crit: linear-gradient(#ff7d78, #d9322f);
+  --font: "Exo 2 Variable", "Segoe UI", system-ui, sans-serif;
+  /* Oxanium không có chữ tiếng Việt: chỉ dùng cho số và tên không dấu. */
+  --font-display: "Oxanium Variable", var(--font);
 
-  font-family: "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  font-size: 13px;
+  font-family: var(--font);
+  line-height: normal;
   color: var(--text);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Nền trong suốt để cửa sổ widget (transparent: true) chỉ hiện phần thẻ. */
+/* Nền trong suốt để cửa sổ (transparent: true) chỉ hiện phần khung. */
 html,
 body {
   margin: 0;
@@ -33,79 +37,273 @@ body {
   box-sizing: border-box;
 }
 
+/* Cửa sổ lấy kích thước theo phần tử này (xem useFitWindow). */
+.desktop {
+  width: max-content;
+}
+
+/* Lề quanh khung chừa chỗ cho bóng đổ và quầng sáng. */
+.hud {
+  width: 480px;
+  padding: 22px 13px 28px;
+  /* Cỡ hiển thị so với thiết kế gốc 480 × 852. Đổi số này thì đổi width/height trong tauri.conf.json theo. */
+  zoom: 0.75;
+}
+
 .preview {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  align-items: start;
-  gap: 12px;
-  padding: 16px;
-  min-height: 100vh;
-  background: #3a4a5e;
+  max-height: 100vh;
   overflow: auto;
+  background: linear-gradient(#10191e, #060a0d);
 }
 
-/* Cửa sổ chỉ chứa một widget: rộng bằng cửa sổ, cao theo nội dung (cửa sổ tự co giãn theo). */
-.single {
-  width: 100vw;
+/* Khung ngoài và vỏ từng phần */
+.chassis {
+  position: relative;
+  padding: 8px;
+  border-radius: 21px;
+  box-shadow: 0 12px 18px #0000008c, 0 0 10px #cd855e3b;
 }
 
-.widget {
-  min-width: 0;
+.shell {
+  position: absolute;
+  inset: 0;
+  /* Không cắt nét viền ở mép: khi thu nhỏ, nửa nét còn lại quá mảnh nên biến mất. */
+  overflow: visible;
+}
+
+.panels {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  gap: 9px;
 }
 
-.widget-header {
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 19px;
+}
+
+.panel > :not(.shell) {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 28px;
+}
+
+/* Icon RAM rộng 28px nằm trong ô 32px của thiết kế. */
+.panel-header .icon-ram {
+  margin: 0 1px 0 2px;
+}
+
+.panel-header h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.panel-header h2.latin {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+.panel-value {
+  margin-left: auto;
+  font: 700 26px var(--font-display);
+}
+
+/* Hai số liệu hai đầu, vạch ngăn ở giữa */
+.split {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
-}
-
-.widget-title {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--muted);
-}
-
-.widget-value {
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.row {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
   white-space: nowrap;
 }
 
-.row > span {
+.split::after {
+  content: "";
+  position: absolute;
+  left: 199px;
+  bottom: 3px;
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+}
+
+/* Biểu đồ */
+.chart {
+  display: block;
+}
+
+.chart-field {
+  fill: var(--bg);
+  stroke: var(--grid);
+  stroke-width: 0.8;
+}
+
+.chart-grid {
+  stroke: #25424f;
+  stroke-opacity: 0.65;
+  stroke-width: 0.62;
+}
+
+.chart-line {
+  stroke: currentColor;
+  stroke-opacity: 0.98;
+  stroke-width: 1.9;
+}
+
+/* CPU */
+.cpu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 108px;
+}
+
+.cpu-divider {
+  width: 1px;
+  height: 91px;
+  background: var(--line);
+  opacity: 0.55;
+}
+
+.cpu-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 267px;
+}
+
+.gauge {
+  position: relative;
+  flex-shrink: 0;
+  width: 108px;
+  height: 108px;
+}
+
+.gauge > * {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.gauge-arc {
+  stroke: #00d9ff;
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.gauge-value {
+  display: grid;
+  place-items: center;
+  font: 700 30px var(--font-display);
+}
+
+.gauge-value.long {
+  font-size: 25px;
+}
+
+.cores {
+  display: flex;
+  height: 22px;
+}
+
+.core {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 0.5px solid var(--grid);
+  border-radius: 2px;
+  background: linear-gradient(#293c49, #17262f);
+}
+
+.core-fill {
+  position: absolute;
+  inset: auto -0.5px -0.5px;
+  min-height: 2.4px;
+  border-radius: 1.6px;
+  background: linear-gradient(#03d2ff, #008ce7);
+}
+
+/* RAM */
+.segments {
+  --fill: linear-gradient(#ca72ff, #9135e9);
+  display: flex;
+  gap: 1.56px;
+  height: 20px;
+  padding: 1.2px;
+  border: 0.8px solid var(--grid);
+  border-radius: 3px;
+  background: var(--bg);
+}
+
+.segments.warn { --fill: var(--fill-warn); }
+.segments.crit { --fill: var(--fill-crit); }
+
+.segment {
+  flex: 1;
+  border-radius: 1.5px;
+  background: linear-gradient(#293d49, #15232c);
+}
+
+.segment.on {
+  background: var(--fill);
+}
+
+.memory-total {
+  height: 20px;
+  font-size: 15px;
+}
+
+/* Ổ đĩa */
+.disk {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  height: 40px;
+}
+
+.disk-empty {
+  justify-content: center;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.disk-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  height: 22px;
+  white-space: nowrap;
+}
+
+.disk-name {
   overflow: hidden;
   text-overflow: ellipsis;
+  font-size: 16px;
+  font-weight: 600;
 }
 
-.muted {
+.disk-free {
+  flex-shrink: 0;
+  font-size: 14.3px;
   color: var(--muted);
-  font-size: 12px;
 }
 
-/* Thanh phần trăm */
 .bar {
-  height: 6px;
-  border-radius: 3px;
+  height: 10px;
+  box-shadow: inset 0 0 0 0.5px var(--grid);
+  border-radius: 5px;
   background: var(--track);
   overflow: hidden;
-}
-
-.bar-thin {
-  height: 4px;
 }
 
 .bar-fill {
@@ -113,98 +311,58 @@ body {
   border-radius: inherit;
 }
 
-.bar-fill.ok { background: var(--ok); }
-.bar-fill.warn { background: var(--warn); }
-.bar-fill.crit { background: var(--crit); }
+.bar-fill.ok { background: linear-gradient(#11d2ff, #0090e9); }
+.bar-fill.warn { background: var(--fill-warn); }
+.bar-fill.crit { background: var(--fill-crit); }
 
-/* Biểu đồ đường */
-.sparkline {
-  display: block;
-  width: 100%;
-  height: 36px;
-  --c: var(--ok);
+.disk-io {
+  height: 21px;
+  padding-top: 5px;
+  font-size: 14.4px;
 }
 
-.sparkline.cpu { --c: var(--cpu); }
-.sparkline.mem { --c: var(--mem); }
-.sparkline.down { --c: var(--down); }
-.sparkline.up { --c: var(--up); }
-
-.sparkline-line {
-  fill: none;
-  stroke: var(--c);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
+.disk-io::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--line);
+  opacity: 0.75;
 }
 
-.sparkline-area {
-  fill: var(--c);
-  opacity: 0.15;
-}
-
-/* Từng nhân CPU */
-.cores {
-  display: flex;
-  gap: 2px;
-  height: 18px;
-}
-
-.core {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  background: var(--track);
-  border-radius: 2px;
-  overflow: hidden;
-}
-
-.core-fill {
-  width: 100%;
-  background: var(--cpu);
-}
-
-/* Ổ đĩa */
-.disk {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.disk-name {
-  font-weight: 600;
-}
-
-.io {
-  border-top: 1px solid var(--border);
-  padding-top: 6px;
+.disk-io::after {
+  bottom: 1px;
 }
 
 /* Mạng */
 .net {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 190px 1px 185px;
+  gap: 12px;
+  align-items: center;
+  height: 55px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.net-label {
-  font-size: 12px;
+.net > div {
+  height: 55px;
 }
 
-.net-label.down { color: var(--down); }
-.net-label.up { color: var(--up); }
+.net > .net-divider {
+  height: 44px;
+  background: var(--line);
+  opacity: 0.78;
+}
+
+.net-label {
+  height: 20px;
+  font-size: 16px;
+}
+
+.net-label.down { color: var(--green); }
+.net-label.up { color: var(--amber); }
 
 .net-value {
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.net-chart {
-  position: relative;
-  height: 36px;
-}
-
-.net-chart .sparkline {
-  position: absolute;
-  inset: 0;
+  font: 600 24px var(--font-display);
 }

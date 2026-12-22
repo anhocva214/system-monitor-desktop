@@ -1,100 +1,139 @@
+import iconCpu from "../assets/hud/icon-cpu.svg";
+import iconDisk from "../assets/hud/icon-database.svg";
+import iconRam from "../assets/hud/icon-ram.svg";
+import iconNetwork from "../assets/hud/icon-wifi.svg";
 import { formatBitRate, formatByteRate, formatBytes, percentOf } from "../format";
+import type { Metrics } from "../types";
 import type { MetricsState } from "../useMetrics";
-import { Bar, Sparkline, Widget } from "./ui";
+import { Bar, Chart, Chassis, Gauge, Panel, SegmentBar } from "./ui";
 
 type Props = { data: MetricsState };
 
-export function CpuWidget({ data: { latest, history } }: Props) {
-  if (!latest) return <Widget title="CPU">…</Widget>;
-  const { usagePercent, perCore } = latest.cpu;
+const CPU_HEIGHT = 172;
+const MEMORY_HEIGHT = 176;
+const NETWORK_HEIGHT = 218;
+/** Phần khung ngoài 4 panel: lề trên, 3 khe và lề dưới. */
+const CHASSIS_EXTRA = 52;
+
+/** Mỗi ổ đĩa một hàng 50px; chưa có số liệu thì giữ chỗ cho 2 ổ để bảng không giật lúc mở. */
+function diskPanelHeight(latest: Metrics | null): number {
+  if (!latest) return 184;
+  const rows = Math.max(1, latest.disks.length);
+  return 53 + rows * 50 + (latest.diskIo ? 31 : 0);
+}
+
+function CpuPanel({ data: { latest, history } }: Props) {
+  const perCore = latest?.cpu.perCore ?? [];
   return (
-    <Widget title="CPU" value={`${usagePercent.toFixed(0)}%`}>
-      <Sparkline values={history.map((m) => m.cpu.usagePercent)} max={100} className="cpu" />
-      <div className="cores" title={`${perCore.length} nhân`}>
-        {perCore.map((p, i) => (
-          <div key={i} className="core" title={`Nhân ${i}: ${p.toFixed(0)}%`}>
-            <div className="core-fill" style={{ height: `${Math.min(100, p)}%` }} />
+    <Panel title="CPU" icon={iconCpu} height={CPU_HEIGHT} latin>
+      <div className="cpu">
+        <Gauge percent={latest?.cpu.usagePercent ?? null} />
+        <div className="cpu-divider" />
+        <div className="cpu-history">
+          <Chart
+            width={267}
+            height={66}
+            columns={14}
+            max={100}
+            series={[{ values: history.map((m) => m.cpu.usagePercent), color: "var(--cyan)", area: true }]}
+          />
+          {/* Máy nhiều nhân: thu hẹp khe để các cột vẫn nhìn thấy được. */}
+          <div className="cores" style={{ gap: perCore.length > 24 ? 1 : 3.48 }} title={`${perCore.length} nhân`}>
+            {perCore.map((p, i) => (
+              <div key={i} className="core" title={`Nhân ${i}: ${p.toFixed(0)}%`}>
+                <div className="core-fill" style={{ height: `${Math.min(100, p)}%` }} />
+              </div>
+            ))}
           </div>
-        ))}
+        </div>
       </div>
-    </Widget>
+    </Panel>
   );
 }
 
-export function MemoryWidget({ data: { latest, history } }: Props) {
-  if (!latest) return <Widget title="RAM">…</Widget>;
-  const { usedBytes, totalBytes } = latest.memory;
-  const p = percentOf(usedBytes, totalBytes);
+function MemoryPanel({ data: { latest, history } }: Props) {
+  const p = latest ? percentOf(latest.memory.usedBytes, latest.memory.totalBytes) : 0;
   return (
-    <Widget title="RAM" value={`${p.toFixed(0)}%`}>
-      <Sparkline values={history.map((m) => percentOf(m.memory.usedBytes, m.memory.totalBytes))} max={100} className="mem" />
-      <Bar percent={p} />
-      <div className="row muted">
-        <span>Đã dùng {formatBytes(usedBytes)}</span>
-        <span>Tổng {formatBytes(totalBytes)}</span>
+    <Panel title="RAM" icon={iconRam} iconClass="icon-ram" height={MEMORY_HEIGHT} value={latest ? `${p.toFixed(0)}%` : "…"} latin>
+      <Chart
+        width={400}
+        height={58}
+        columns={14}
+        max={100}
+        series={[{ values: history.map((m) => percentOf(m.memory.usedBytes, m.memory.totalBytes)), color: "var(--purple)", area: true }]}
+      />
+      <SegmentBar percent={p} />
+      <div className="split memory-total">
+        <span>Đã dùng {latest ? formatBytes(latest.memory.usedBytes) : "…"}</span>
+        <span>Tổng {latest ? formatBytes(latest.memory.totalBytes) : "…"}</span>
       </div>
-    </Widget>
+    </Panel>
   );
 }
 
-export function DiskWidget({ data: { latest } }: Props) {
-  if (!latest) return <Widget title="Ổ đĩa">…</Widget>;
+function DiskPanel({ data: { latest } }: Props) {
   return (
-    <Widget title="Ổ đĩa">
-      {latest.disks.length === 0 && <div className="muted">Không đọc được ổ đĩa</div>}
-      {latest.disks.map((d) => {
-        const used = d.totalBytes - d.availableBytes;
-        return (
-          <div key={d.mount} className="disk">
-            <div className="row">
-              <span className="disk-name">{d.mount}{d.name ? ` · ${d.name}` : ""}</span>
-              <span className="muted">trống {formatBytes(d.availableBytes, 0)} / {formatBytes(d.totalBytes, 0)}</span>
-            </div>
-            <Bar percent={percentOf(used, d.totalBytes)} thin />
+    <Panel title="Ổ đĩa" icon={iconDisk} height={diskPanelHeight(latest)}>
+      {latest?.disks.length === 0 && <div className="disk disk-empty">Không đọc được ổ đĩa</div>}
+      {latest?.disks.map((d) => (
+        <div key={d.mount} className="disk">
+          <div className="disk-labels">
+            <span className="disk-name">{d.mount}{d.name ? ` · ${d.name}` : ""}</span>
+            <span className="disk-free">Trống {formatBytes(d.availableBytes, 0)} / {formatBytes(d.totalBytes, 0)}</span>
           </div>
-        );
-      })}
-      {latest.diskIo && (
-        <div className="row muted io">
+          <Bar percent={percentOf(d.totalBytes - d.availableBytes, d.totalBytes)} />
+        </div>
+      ))}
+      {latest?.diskIo && (
+        <div className="split disk-io">
           <span>Đọc {formatByteRate(latest.diskIo.readBytesPerSec)}</span>
           <span>Ghi {formatByteRate(latest.diskIo.writeBytesPerSec)}</span>
         </div>
       )}
-    </Widget>
+    </Panel>
   );
 }
 
-export function NetworkWidget({ data: { latest, history } }: Props) {
-  if (!latest) return <Widget title="Mạng">…</Widget>;
+function NetworkPanel({ data: { latest, history } }: Props) {
   const rx = history.map((m) => m.network.rxBytesPerSec);
   const tx = history.map((m) => m.network.txBytesPerSec);
-  // Dùng chung một thang đo cho hai đường để so sánh được tải xuống và tải lên.
-  const top = Math.max(1, ...rx, ...tx);
+  // Dùng chung một thang đo cho hai đường để so sánh được tải xuống và tải lên; chừa 10% phía trên đỉnh.
+  const top = Math.max(1, ...rx, ...tx) * 1.1;
   return (
-    <Widget title="Mạng">
+    <Panel title="Mạng" icon={iconNetwork} height={NETWORK_HEIGHT}>
       <div className="net">
         <div>
           <div className="net-label down">↓ Tải xuống</div>
-          <div className="net-value">{formatBitRate(latest.network.rxBytesPerSec)}</div>
+          <div className="net-value">{latest ? formatBitRate(latest.network.rxBytesPerSec) : "…"}</div>
         </div>
+        <div className="net-divider" />
         <div>
           <div className="net-label up">↑ Tải lên</div>
-          <div className="net-value">{formatBitRate(latest.network.txBytesPerSec)}</div>
+          <div className="net-value">{latest ? formatBitRate(latest.network.txBytesPerSec) : "…"}</div>
         </div>
       </div>
-      <div className="net-chart">
-        <Sparkline values={rx} max={top} className="down" />
-        <Sparkline values={tx} max={top} className="up" />
-      </div>
-    </Widget>
+      <Chart
+        width={400}
+        height={88}
+        columns={14}
+        max={top}
+        series={[
+          { values: rx, color: "var(--green)", area: true },
+          { values: tx, color: "var(--amber)" },
+        ]}
+      />
+    </Panel>
   );
 }
 
-export const WIDGETS = {
-  cpu: CpuWidget,
-  memory: MemoryWidget,
-  disk: DiskWidget,
-  network: NetworkWidget,
-} as const;
-
-export type WidgetId = keyof typeof WIDGETS;
+export function Hud({ data }: Props) {
+  const height = CHASSIS_EXTRA + CPU_HEIGHT + MEMORY_HEIGHT + diskPanelHeight(data.latest) + NETWORK_HEIGHT;
+  return (
+    <Chassis height={height}>
+      <CpuPanel data={data} />
+      <MemoryPanel data={data} />
+      <DiskPanel data={data} />
+      <NetworkPanel data={data} />
+    </Chassis>
+  );
+}

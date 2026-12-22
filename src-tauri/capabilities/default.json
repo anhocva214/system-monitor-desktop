@@ -1,12 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Quyền cho các cửa sổ widget",
+  "description": "Quyền cho cửa sổ bảng HUD",
   "windows": [
-    "cpu",
-    "memory",
-    "disk",
-    "network"
+    "hud"
   ],
   "permissions": [
     "core:default",
