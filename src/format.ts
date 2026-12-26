@@ -26,6 +26,10 @@ export function formatBitRate(bytesPerSec: number): string {
   return scale(bytesPerSec * 8, 1000, BIT_UNITS, 1);
 }
 
+export function formatCelsius(celsius: number): string {
+  return `${celsius.toFixed(0)}°C`;
+}
+
 export function percentOf(used: number, total: number): number {
   return total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0;
 }

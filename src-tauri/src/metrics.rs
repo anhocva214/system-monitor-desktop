@@ -1,5 +1,6 @@
 //! Lấy số liệu hệ thống. Định dạng gửi lên giao diện phải khớp `src/types.ts`.
 
+use crate::temperature::Temperatures;
 use serde::Serialize;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -22,6 +23,7 @@ pub struct Metrics {
 pub struct CpuMetrics {
     pub usage_percent: f32,
     pub per_core: Vec<f32>,
+    pub temperature_celsius: Option<f32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -38,6 +40,7 @@ pub struct DiskInfo {
     pub mount: String,
     pub total_bytes: u64,
     pub available_bytes: u64,
+    pub temperature_celsius: Option<f32>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -61,6 +64,7 @@ pub struct Sampler {
     networks: Networks,
     /// Ổ đã có ở lần lấy mẫu trước; ổ mới cắm vào chưa được tính đọc/ghi ở mẫu đầu tiên của nó.
     known_mounts: HashSet<PathBuf>,
+    temperatures: Temperatures,
     last: Instant,
 }
 
@@ -102,7 +106,7 @@ impl Sampler {
         disks.refresh(true);
         let networks = Networks::new_with_refreshed_list()?;
         let known_mounts = mounts(&disks);
-        Ok(Self { sys, disks, networks, known_mounts, last: Instant::now() })
+        Ok(Self { sys, disks, networks, known_mounts, temperatures: Temperatures::start(), last: Instant::now() })
     }
 
     /// Gọi cách nhau ít nhất `sysinfo::MINIMUM_CPU_UPDATE_INTERVAL` để % CPU có nghĩa.
@@ -121,6 +125,7 @@ impl Sampler {
             &self.known_mounts,
         );
         self.known_mounts = mounts(&self.disks);
+        let (cpu_temperature, disk_temperatures) = self.temperatures.latest(self.known_mounts.iter().cloned().collect());
 
         // Bỏ card không có địa chỉ MAC (loopback, VPN tunnel) để không đếm trùng lưu lượng.
         let (rx, tx) = self
@@ -137,6 +142,7 @@ impl Sampler {
             cpu: CpuMetrics {
                 usage_percent: self.sys.global_cpu_usage(),
                 per_core: self.sys.cpus().iter().map(|c| c.usage()).collect(),
+                temperature_celsius: cpu_temperature,
             },
             memory: MemoryMetrics {
                 used_bytes: self.sys.used_memory(),
@@ -150,6 +156,7 @@ impl Sampler {
                     mount: d.mount_point().to_string_lossy().into_owned(),
                     total_bytes: d.total_space(),
                     available_bytes: d.available_space(),
+                    temperature_celsius: disk_temperatures.get(d.mount_point()).copied(),
                 })
                 .collect(),
             disk_io: disk_io.map(|(read, written)| DiskIo {
@@ -202,9 +209,9 @@ mod tests {
     fn serializes_with_frontend_field_names() {
         let m = Metrics {
             timestamp: 1,
-            cpu: CpuMetrics { usage_percent: 1.0, per_core: vec![1.0] },
+            cpu: CpuMetrics { usage_percent: 1.0, per_core: vec![1.0], temperature_celsius: Some(1.0) },
             memory: MemoryMetrics { used_bytes: 1, total_bytes: 2 },
-            disks: vec![DiskInfo { name: "a".into(), mount: "C:\\".into(), total_bytes: 2, available_bytes: 1 }],
+            disks: vec![DiskInfo { name: "a".into(), mount: "C:\\".into(), total_bytes: 2, available_bytes: 1, temperature_celsius: None }],
             disk_io: Some(DiskIo { read_bytes_per_sec: 1.0, write_bytes_per_sec: 1.0 }),
             network: NetworkMetrics { rx_bytes_per_sec: 1.0, tx_bytes_per_sec: 1.0 },
         };
@@ -212,7 +219,7 @@ mod tests {
         for key in [
             "\"timestamp\"", "\"usagePercent\"", "\"perCore\"", "\"usedBytes\"", "\"totalBytes\"",
             "\"availableBytes\"", "\"mount\"", "\"diskIo\"", "\"readBytesPerSec\"", "\"writeBytesPerSec\"",
-            "\"rxBytesPerSec\"", "\"txBytesPerSec\"",
+            "\"rxBytesPerSec\"", "\"txBytesPerSec\"", "\"temperatureCelsius\":1.0", "\"temperatureCelsius\":null",
         ] {
             assert!(json.contains(key), "thiếu {key} trong {json}");
         }

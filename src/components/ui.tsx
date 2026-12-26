@@ -6,6 +6,7 @@ import gaugeInner from "../assets/hud/gauge-inner.svg";
 import gaugeOuter from "../assets/hud/gauge-outer.svg";
 import gaugeTicks from "../assets/hud/gauge-ticks.svg";
 import gaugeTrack from "../assets/hud/gauge-track.svg";
+import { formatCelsius } from "../format";
 
 // Kích thước (px) theo thiết kế Figma "03 · Obsidian HUD / System Monitor".
 const CHASSIS_WIDTH = 454;
@@ -140,6 +141,12 @@ export function Bar({ percent }: { percent: number }) {
       <div className={`bar-fill ${level(p)}`} style={{ width: `${p}%` }} />
     </div>
   );
+}
+
+/** Nhiệt độ; đổi màu từ ngưỡng `warn` và `crit` (°C). */
+export function Temperature({ celsius, warn, crit }: { celsius: number; warn: number; crit: number }) {
+  const state = celsius >= crit ? "crit" : celsius >= warn ? "warn" : "ok";
+  return <span className={`temperature ${state}`}>{formatCelsius(celsius)}</span>;
 }
 
 const SEGMENTS = 40;

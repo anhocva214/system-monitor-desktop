@@ -5,7 +5,7 @@ import iconNetwork from "../assets/hud/icon-wifi.svg";
 import { formatBitRate, formatByteRate, formatBytes, percentOf } from "../format";
 import type { Metrics } from "../types";
 import type { MetricsState } from "../useMetrics";
-import { Bar, Chart, Chassis, Gauge, Panel, SegmentBar } from "./ui";
+import { Bar, Chart, Chassis, Gauge, Panel, SegmentBar, Temperature } from "./ui";
 
 type Props = { data: MetricsState };
 
@@ -24,8 +24,9 @@ function diskPanelHeight(latest: Metrics | null): number {
 
 function CpuPanel({ data: { latest, history } }: Props) {
   const perCore = latest?.cpu.perCore ?? [];
+  const celsius = latest?.cpu.temperatureCelsius ?? null;
   return (
-    <Panel title="CPU" icon={iconCpu} height={CPU_HEIGHT} latin>
+    <Panel title="CPU" icon={iconCpu} height={CPU_HEIGHT} value={celsius === null ? undefined : <Temperature celsius={celsius} warn={80} crit={90} />} latin>
       <div className="cpu">
         <Gauge percent={latest?.cpu.usagePercent ?? null} />
         <div className="cpu-divider" />
@@ -79,7 +80,10 @@ function DiskPanel({ data: { latest } }: Props) {
         <div key={d.mount} className="disk">
           <div className="disk-labels">
             <span className="disk-name">{d.mount}{d.name ? ` · ${d.name}` : ""}</span>
-            <span className="disk-free">Trống {formatBytes(d.availableBytes, 0)} / {formatBytes(d.totalBytes, 0)}</span>
+            <span className="disk-free">
+              Trống {formatBytes(d.availableBytes, 0)} / {formatBytes(d.totalBytes, 0)}
+              {d.temperatureCelsius !== null && <> · <Temperature celsius={d.temperatureCelsius} warn={70} crit={80} /></>}
+            </span>
           </div>
           <Bar percent={percentOf(d.totalBytes - d.availableBytes, d.totalBytes)} />
         </div>

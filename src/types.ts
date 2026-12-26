@@ -6,6 +6,8 @@ export interface DiskInfo {
   mount: string;
   totalBytes: number;
   availableBytes: number;
+  /** °C; null khi ổ không báo nhiệt độ. */
+  temperatureCelsius: number | null;
 }
 
 export interface Metrics {
@@ -16,6 +18,8 @@ export interface Metrics {
     usagePercent: number;
     /** 0–100 cho từng nhân logic. */
     perCore: number[];
+    /** °C; null khi LibreHardwareMonitor không chạy hoặc chưa bật Remote Web Server. */
+    temperatureCelsius: number | null;
   };
   memory: {
     usedBytes: number;

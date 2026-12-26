@@ -8,6 +8,7 @@ mod settings;
 mod taskbar;
 #[cfg(windows)]
 mod taskbar_band;
+mod temperature;
 mod tray_icon;
 
 use settings::Settings;

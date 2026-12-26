@@ -119,6 +119,9 @@ body {
   font: 700 26px var(--font-display);
 }
 
+.temperature.warn { color: var(--amber); }
+.temperature.crit { color: #ff7d78; }
+
 /* Hai số liệu hai đầu, vạch ngăn ở giữa */
 .split {
   display: flex;
